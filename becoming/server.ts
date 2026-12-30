@@ -101,6 +101,10 @@ async function startServer() {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '256kb' }));
+  app.use(
+    '/demo-images',
+    express.static(path.join(__dirname, 'public', 'demo-images'))
+  );
 
   // Keep a bounded public demo budget; limits are per running server process.
   const configuredLimit = Number(process.env.AI_DAILY_LIMIT ?? 25);

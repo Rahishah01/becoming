@@ -287,6 +287,29 @@ export function createGuestPreviewWorld(): VisionWorld {
     tagline: 'Your future is a world to explore.',
     isDemo: true,
   });
+  const demoImages: Record<string, string> = {
+  Craft: 'craft.jpg',
+  Career: 'career.jpg',
+  Learning: 'learning.jpg',
+  Travel: 'travel.jpg',
+  Connection: 'connection.jpg',
+  Wellness: 'wellness.jpg',
+  Finances: 'finances.jpg',
+  Confidence: 'confidence.jpg',
+  Community: 'community.jpg',
+  Peace: 'peace.jpg',
+};
+
+world.nodes.forEach((node) => {
+  const filename = demoImages[node.mapLabel];
+  const photo = node.photos.find(
+    (p) => p.role === 'inspiration'
+  );
+
+  if (filename && photo) {
+    photo.imageDataUrl = `/demo-images/${filename}`;
+  }
+});
   // Light up two sample nodes so visitors immediately feel the interactive village experience
   if (world.nodes[5]) {
     world.nodes[5] = {
