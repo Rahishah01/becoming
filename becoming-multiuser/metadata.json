@@ -1,0 +1,6 @@
+{
+  "name": "Becoming",
+  "description": "An annual interactive vision map with milestones, photos, private worlds and year-end recaps.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

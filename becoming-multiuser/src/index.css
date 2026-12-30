@@ -1,0 +1,133 @@
+@import "tailwindcss";
+
+@theme {
+  --color-night: #101524;
+  --color-night-deep: #0a0e19;
+  --color-night-elevated: #161d31;
+  --color-night-surface: #1d253d;
+  --color-indigo: #8277ff;
+  --color-coral: #ff8668;
+  --color-lime: #c8f277;
+  --color-aqua: #6ee1cd;
+  --color-amber: #f4b860;
+  --color-ivory: #f8f7f3;
+  --color-muted: #98a2bc;
+  --color-subtle: #66718e;
+
+  --font-wordmark: "Lancelot", Georgia, serif;
+  --font-display: "Space Grotesk", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-night);
+    color: var(--color-ivory);
+    font-family: var(--font-sans);
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-aqua);
+    outline-offset: 2px;
+  }
+}
+
+/* Atmospheric map canvas vignette & subtle coordinate feel */
+.world-canvas {
+  background:
+    radial-gradient(ellipse 80% 55% at 50% 44%, rgba(130, 119, 255, 0.1) 0%, transparent 62%),
+    radial-gradient(ellipse 55% 40% at 80% 72%, rgba(110, 225, 205, 0.07) 0%, transparent 65%),
+    radial-gradient(ellipse 50% 35% at 18% 28%, rgba(255, 134, 104, 0.06) 0%, transparent 65%),
+    linear-gradient(180deg, #0d1220 0%, #101524 48%, #0b101d 100%);
+}
+
+/* Route pulse animation */
+@keyframes route-drift {
+  0% {
+    stroke-dashoffset: 36;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.route-flow {
+  stroke-dasharray: 5 7;
+  animation: route-drift 18s linear infinite;
+}
+
+/* Node achievement celebration ring */
+@keyframes halo-expand {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+}
+
+.node-celebrate {
+  animation: halo-expand 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Soft ambient breathing for lit achieved destinations */
+@keyframes beacon-soft {
+  0%,
+  100% {
+    opacity: 0.32;
+  }
+  50% {
+    opacity: 0.56;
+  }
+}
+
+.node-beacon {
+  animation: beacon-soft 4.2s ease-in-out infinite;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.panel-enter {
+  animation: panel-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.drawer-enter {
+  animation: slide-in-right 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-flow,
+  .node-celebrate,
+  .node-beacon,
+  .panel-enter,
+  .drawer-enter {
+    animation: none !important;
+  }
+}

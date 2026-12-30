@@ -1,0 +1,306 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function optString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function optNumber(data, field) {
+      return !(field in data) || data[field] == null || data[field] is number;
+    }
+
+    function isValidTerrain(val) {
+      return val is string && val in ['diamond', 'archipelago', 'ridge', 'orbit'];
+    }
+
+    function isValidAccent(val) {
+      return val is string && val in ['indigo', 'coral', 'lime', 'aqua', 'amber'];
+    }
+
+    function isValidCarryDecision(val) {
+      return val is string && val in ['carry', 'rewrite', 'release'];
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'onboardingCompleted', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'onboardingCompleted', 'activeWorldId', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && optString(data, 'photoURL', 1000)
+        && data.onboardingCompleted is bool
+        && optString(data, 'activeWorldId', 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWrappedMap(w) {
+      return w is map
+        && w.keys().hasOnly(['eraTitle', 'openingLine', 'themeWords', 'superlativeTitle', 'superlativeBody', 'highlightReel', 'gentleNoteForNextYear', 'letterToNextYear', 'generatedAt'])
+        && optString(w, 'eraTitle', 200)
+        && optString(w, 'openingLine', 1000)
+        && (!('themeWords' in w) || (w.themeWords is list && w.themeWords.size() <= 10 && (w.themeWords.size() == 0 || w.themeWords[0] is string)))
+        && optString(w, 'superlativeTitle', 200)
+        && optString(w, 'superlativeBody', 1000)
+        && (!('highlightReel' in w) || (w.highlightReel is list && w.highlightReel.size() <= 12 && (w.highlightReel.size() == 0 || w.highlightReel[0] is map)))
+        && optString(w, 'gentleNoteForNextYear', 1500)
+        && optString(w, 'letterToNextYear', 3000)
+        && optNumber(w, 'generatedAt');
+    }
+
+    function isValidWorld(data, userId, worldId) {
+      return data.keys().hasAll(['id', 'ownerId', 'ownerName', 'year', 'tagline', 'terrain', 'edges', 'isDemo', 'schemaVersion', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'ownerName', 'year', 'tagline', 'terrain', 'edges', 'wrapped', 'isDemo', 'schemaVersion', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == worldId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100
+        && data.year is number && data.year >= 2000 && data.year <= 2100
+        && data.tagline is string && data.tagline.size() <= 300
+        && isValidTerrain(data.terrain)
+        && data.edges is list && data.edges.size() <= 150 && (data.edges.size() == 0 || (data.edges[0] is string && data.edges[0].size() <= 260))
+        && (!('wrapped' in data) || data.wrapped == null || isValidWrappedMap(data.wrapped))
+        && data.isDemo is bool
+        && data.schemaVersion is number && data.schemaVersion >= 1 && data.schemaVersion <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNode(data, userId, worldId, nodeId) {
+      return data.keys().hasAll(['id', 'ownerId', 'worldId', 'title', 'mapLabel', 'description', 'accent', 'achieved', 'milestones', 'photos', 'x', 'y', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'worldId', 'title', 'mapLabel', 'description', 'reflection', 'accent', 'achieved', 'achievedAt', 'milestones', 'photos', 'x', 'y', 'order', 'carryDecision', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == nodeId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.worldId is string && data.worldId == worldId && isValidId(data.worldId)
+        && data.title is string && data.title.size() <= 160
+        && data.mapLabel is string && data.mapLabel.size() <= 32
+        && data.description is string && data.description.size() <= 2000
+        && optString(data, 'reflection', 4000)
+        && isValidAccent(data.accent)
+        && data.achieved is bool
+        && optNumber(data, 'achievedAt')
+        && data.milestones is list && data.milestones.size() <= 50 && (data.milestones.size() == 0 || data.milestones[0] is map)
+        && data.photos is list && data.photos.size() <= 40 && (data.photos.size() == 0 || data.photos[0] is map)
+        && data.x is number && data.x >= -2000 && data.x <= 4000
+        && data.y is number && data.y >= -2000 && data.y <= 4000
+        && optNumber(data, 'order')
+        && (!('carryDecision' in data) || data.carryDecision == null || isValidCarryDecision(data.carryDecision))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRecap(data, userId, worldId, recapId) {
+      return data.keys().hasAll(['id', 'ownerId', 'worldId', 'year', 'eraTitle', 'openingLine', 'themeWords', 'superlativeTitle', 'superlativeBody', 'highlightReel', 'gentleNoteForNextYear', 'letterToNextYear', 'generatedAt', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'worldId', 'year', 'eraTitle', 'openingLine', 'themeWords', 'superlativeTitle', 'superlativeBody', 'highlightReel', 'gentleNoteForNextYear', 'letterToNextYear', 'generatedAt', 'createdAt'])
+        && data.id is string && data.id == recapId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.worldId is string && data.worldId == worldId && isValidId(data.worldId)
+        && data.year is number && data.year >= 2000 && data.year <= 2100
+        && data.eraTitle is string && data.eraTitle.size() <= 200
+        && data.openingLine is string && data.openingLine.size() <= 1000
+        && data.themeWords is list && data.themeWords.size() <= 10 && (data.themeWords.size() == 0 || data.themeWords[0] is string)
+        && data.superlativeTitle is string && data.superlativeTitle.size() <= 200
+        && data.superlativeBody is string && data.superlativeBody.size() <= 1000
+        && data.highlightReel is list && data.highlightReel.size() <= 12 && (data.highlightReel.size() == 0 || data.highlightReel[0] is map)
+        && data.gentleNoteForNextYear is string && data.gentleNoteForNextYear.size() <= 1500
+        && data.letterToNextYear is string && data.letterToNextYear.size() <= 3000
+        && data.generatedAt is number
+        && data.createdAt is timestamp;
+    }
+
+    function parentWorldExists(userId, worldId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/worlds/$(worldId));
+    }
+
+    function parentWorldOwnedBy(userId, worldId) {
+      return get(/databases/$(database)/documents/users/$(userId)/worlds/$(worldId)).data.ownerId == request.auth.uid;
+    }
+
+    // --- Private User Profiles (PII Isolated) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update profile details / onboarding / active world
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'onboardingCompleted', 'activeWorldId', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // --- User Annual Worlds ---
+      match /worlds/{worldId} {
+        allow get: if isValidId(userId) && isValidId(worldId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(worldId)
+          && isValidWorld(incoming(), userId, worldId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(worldId)
+          && isValidWorld(incoming(), userId, worldId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit world metadata / layout edges
+            incoming().diff(existing()).affectedKeys().hasOnly(['ownerName', 'tagline', 'terrain', 'edges', 'schemaVersion', 'updatedAt']) ||
+            // Action: Save latest Year Wrapped story snapshot
+            incoming().diff(existing()).affectedKeys().hasOnly(['wrapped', 'updatedAt'])
+          );
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(worldId)
+          && existing().ownerId == request.auth.uid;
+
+        // --- Vision Nodes / Destinations ---
+        match /nodes/{nodeId}/photos/{photoId} {
+          allow get, list: if isOwner(userId);
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(photoId)
+            && incoming().keys().hasOnly(['ownerId', 'image', 'createdAt'])
+            && incoming().ownerId == userId
+            && incoming().image is string
+            && incoming().image.size() <= 700000
+            && incoming().image.matches('^data:image/jpeg;base64,.*')
+            && incoming().createdAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/worlds/$(worldId)/nodes/$(nodeId));
+          allow update: if false;
+          allow delete: if isVerifiedOwner(userId);
+        }
+
+        match /nodes/{nodeId} {
+          allow get: if isValidId(userId) && isValidId(worldId) && isValidId(nodeId)
+            && isOwner(userId)
+            && existing().ownerId == request.auth.uid;
+          allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(worldId)
+            && isValidId(nodeId)
+            && isValidNode(incoming(), userId, worldId, nodeId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && getAfter(/databases/$(database)/documents/users/$(userId)/worlds/$(worldId)).data.ownerId == request.auth.uid;
+
+          allow update: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(worldId)
+            && isValidId(nodeId)
+            && isValidNode(incoming(), userId, worldId, nodeId)
+            && incoming().id == existing().id
+            && incoming().ownerId == existing().ownerId
+            && incoming().worldId == existing().worldId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && parentWorldOwnedBy(userId, worldId)
+            && (
+              // Action: Edit vision details, milestones, photos, reflection, coordinates, or carry decision
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'title',
+                'mapLabel',
+                'description',
+                'reflection',
+                'accent',
+                'achieved',
+                'achievedAt',
+                'milestones',
+                'photos',
+                'x',
+                'y',
+                'order',
+                'carryDecision',
+                'updatedAt'
+              ])
+            );
+
+          allow delete: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(worldId)
+            && isValidId(nodeId)
+            && existing().ownerId == request.auth.uid;
+        }
+
+        // --- Year Wrapped Recap History ---
+        match /recaps/{recapId} {
+          allow get: if isValidId(userId) && isValidId(worldId) && isValidId(recapId)
+            && isOwner(userId)
+            && existing().ownerId == request.auth.uid;
+          allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(worldId)
+            && isValidId(recapId)
+            && isValidRecap(incoming(), userId, worldId, recapId)
+            && incoming().createdAt == request.time
+            && parentWorldExists(userId, worldId)
+            && parentWorldOwnedBy(userId, worldId);
+
+          allow update: if false;
+
+          allow delete: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(worldId)
+            && isValidId(recapId)
+            && existing().ownerId == request.auth.uid;
+        }
+      }
+    }
+  }
+}
